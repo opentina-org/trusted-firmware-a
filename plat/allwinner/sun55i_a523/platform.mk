@@ -12,7 +12,7 @@ ARM_ARCH_MINOR := 2
 PLATFORM_MAX_CPUS_PER_CLUSTER := 8
 
 # A523 has new style of watchdog core
-STANDALONE_WATCHDOG := 1
+SUNXI_STANDALONE_WATCHDOG := 1
 
 # The differences between the platforms are covered by the include files.
 include plat/allwinner/common/allwinner-common.mk
