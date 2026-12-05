@@ -59,9 +59,17 @@ static void __dead2 sunxi_system_off(void)
 	psci_power_down_wfi();
 }
 
+#pragma weak sunxi_power_reset
+void sunxi_power_reset(void)
+{
+}
+
 static void __dead2 sunxi_system_reset(void)
 {
 	sunxi_gic_cpu_disable();
+
+	/* Attempt a full PMIC power-cycle reset first (may not return) */
+	sunxi_power_reset();
 
 #if SUNXI_STANDALONE_WATCHDOG
 	/* Configure whole-system reset output and trigger soft reset */
