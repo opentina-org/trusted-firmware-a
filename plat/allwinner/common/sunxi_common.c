@@ -125,6 +125,13 @@ int sunxi_init_platform_r_twi(uint16_t socid, bool use_rsb)
 		device_bit = BIT(16);
 		reset_offset = use_rsb ? 0x1bc : 0x19c;
 		break;
+	case SUNXI_SOC_A733:
+		if (use_rsb)
+			return -ENODEV;
+		pin_func = 0x22;
+		device_bit = BIT(16);
+		reset_offset = 0x19c;
+		break;
 	case SUNXI_SOC_A64:
 		pin_func = use_rsb ? 0x22 : 0x33;
 		device_bit = use_rsb ? BIT(3) : BIT(6);
@@ -135,20 +142,28 @@ int sunxi_init_platform_r_twi(uint16_t socid, bool use_rsb)
 	}
 
 	/* un-gate R_PIO clock */
-	if (socid != SUNXI_SOC_H6 && socid != SUNXI_SOC_H616)
+	if (socid != SUNXI_SOC_H6 && socid != SUNXI_SOC_H616 &&
+	    socid != SUNXI_SOC_A733)
 		mmio_setbits_32(SUNXI_R_PRCM_BASE + 0x28, BIT(0));
 
 	/* switch pins PL0 and PL1 to the desired function */
 	mmio_clrsetbits_32(SUNXI_R_PIO_BASE + 0x00, 0xffU, pin_func);
 
-	/* level 2 drive strength */
-	mmio_clrsetbits_32(SUNXI_R_PIO_BASE + 0x14, 0x0fU, 0xaU);
+	if (socid == SUNXI_SOC_A733) {
+		/* NCAT2 R_PIO layout: 4-bit drive at +0x14, 2-bit pull at +0x24 */
+		mmio_clrsetbits_32(SUNXI_R_PIO_BASE + 0x14, 0xffU, 0x11U);
+		mmio_clrsetbits_32(SUNXI_R_PIO_BASE + 0x24, 0x0fU, 0x05U);
+	} else {
+		/* level 2 drive strength */
+		mmio_clrsetbits_32(SUNXI_R_PIO_BASE + 0x14, 0x0fU, 0xaU);
 
-	/* set both pins to pull-up */
-	mmio_clrsetbits_32(SUNXI_R_PIO_BASE + 0x1c, 0x0fU, 0x5U);
+		/* set both pins to pull-up */
+		mmio_clrsetbits_32(SUNXI_R_PIO_BASE + 0x1c, 0x0fU, 0x5U);
+	}
 
 	/* un-gate clock */
-	if (socid != SUNXI_SOC_H6 && socid != SUNXI_SOC_H616)
+	if (socid != SUNXI_SOC_H6 && socid != SUNXI_SOC_H616 &&
+	    socid != SUNXI_SOC_A733)
 		mmio_setbits_32(SUNXI_R_PRCM_BASE + 0x28, device_bit);
 	else
 		mmio_setbits_32(SUNXI_R_PRCM_BASE + reset_offset, BIT(0));

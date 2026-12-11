@@ -18,8 +18,14 @@
 #define SUNXI_WDOG0_CFG_REG		(SUNXI_R_WDOG_BASE + 0x0014)
 #define SUNXI_WDOG0_MODE_REG		(SUNXI_R_WDOG_BASE + 0x0018)
 
-/* new watchdog allows direct reboot */
-#define SUNXI_WDOG0_SRST_REG		(SUNXI_R_WDOG_BASE + 0x0008)
+/*
+ * Standalone watchdog peripheral (allwinner,wdt-v103 on A523/A733) resides at
+ * SUNXI_WDOG_BASE (0x02050000) rather than SUNXI_R_WDOG_BASE and supports
+ * keyed whole-system soft reset via WDT_SRST_REG.
+ */
+#define SUNXI_WDOG_SRST_REG		(SUNXI_WDOG_BASE + 0x0008)
+#define SUNXI_WDOG_CFG_V103_REG		(SUNXI_WDOG_BASE + 0x0010)
+#define SUNXI_WDOG_OUT_CFG_REG		(SUNXI_WDOG_BASE + 0x0018)
 
 static int sunxi_pwr_domain_on(u_register_t mpidr)
 {
@@ -53,12 +59,26 @@ static void __dead2 sunxi_system_off(void)
 	psci_power_down_wfi();
 }
 
+#pragma weak sunxi_power_reset
+void sunxi_power_reset(void)
+{
+}
+
 static void __dead2 sunxi_system_reset(void)
 {
 	sunxi_gic_cpu_disable();
 
-#ifdef SUNXI_STANDALONE_WATCHDOG
-	mmio_write_32(SUNXI_WDOG0_SRST_REG, 0x16aa0001);
+	/* Attempt a full PMIC power-cycle reset first (may not return) */
+	sunxi_power_reset();
+
+#if SUNXI_STANDALONE_WATCHDOG
+	/* Configure whole-system reset output and trigger soft reset */
+	mmio_write_32(SUNXI_WDOG_CFG_V103_REG, 0x16aa0001);
+	mmio_write_32(SUNXI_WDOG_OUT_CFG_REG, 0x16aa0002);
+	dsb();
+	mmio_write_32(SUNXI_WDOG_SRST_REG, 0x16aa0001);
+	dsb();
+	mdelay(1000);
 #else
 	/* Reset the whole system when the watchdog times out */
 	mmio_write_32(SUNXI_WDOG0_CFG_REG, 1);
